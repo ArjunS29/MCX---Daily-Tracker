@@ -49,7 +49,7 @@ from openpyxl.utils import get_column_letter, range_boundaries
 # ----------------------------------------------------------------------------
 # Settings you might want to change
 # ----------------------------------------------------------------------------
-WORKBOOK = Path("data/Contract_wise_Daily_Option_Volumes_Tracker.xlsx.xlsx")
+WORKBOOK = Path("data/Contract_wise_Daily_Option_Volumes_Tracker.xlsx")
 
 RAW = "Raw"
 # Daily sheets: (sheet name, date column, is the date written as =<cell above>+N ?)
@@ -649,6 +649,39 @@ def _restore_hidden_column_widths(src: Path, dst: Path) -> None:
             zout.writestr(item, data)
 
 
+def find_workbook(path: Path) -> Path:
+    """Use the given path if it exists; otherwise use the only Excel file in the 'data'
+    folder (whatever it is called). Also checks the file really is a normal Excel file."""
+    if not path.exists():
+        folder = path.parent if str(path.parent) not in ("", ".") else Path("data")
+        found = sorted(p for p in folder.glob("*") if p.is_file() and ".xls" in p.name.lower()) \
+            if folder.exists() else []
+        if len(found) == 1:
+            log(f"'{path.name}' not found - using the Excel file in '{folder}': {found[0].name}")
+            path = found[0]
+        else:
+            listing = "\n  ".join(str(p) for p in sorted(Path(".").rglob("*"))
+                                  if ".git" not in p.parts) or "(empty)"
+            raise SystemExit(
+                f"PROBLEM: could not find the workbook. Expected one Excel file inside the "
+                f"'{folder}' folder, found {len(found)}.\nFiles in the repository:\n  {listing}")
+    size = path.stat().st_size
+    with open(path, "rb") as f:
+        head = f.read(8)
+    if head[:2] != b"PK":
+        if head[:4] == b"\xd0\xcf\x11\xe0":
+            why = ("it is locked/encrypted (e.g. by company information-protection software) "
+                   "or saved in the old .xls format. Excel can open it on your laptop, "
+                   "but other programs cannot read it.")
+        elif size < 1000:
+            why = f"it is almost empty ({size} bytes) - the real workbook was not uploaded."
+        else:
+            why = "its contents are not an Excel workbook."
+        raise SystemExit(f"PROBLEM with '{path}' ({size:,} bytes): {why}")
+    log(f"Workbook found: {path} ({size / 1e6:.2f} MB) - looks like a normal Excel file.")
+    return path
+
+
 # ============================================================================
 # 6. MAIN
 # ============================================================================
@@ -665,7 +698,7 @@ def main() -> int:
                     help="Add days up to and including this date (default: yesterday).")
     args = ap.parse_args()
 
-    path = Path(args.workbook)
+    path = find_workbook(Path(args.workbook))
     log(f"Opening {path} ...")
     wb = openpyxl.load_workbook(path)
     raw = wb[RAW]
