@@ -654,7 +654,11 @@ def find_workbook(path: Path) -> Path:
     folder (whatever it is called). Also checks the file really is a normal Excel file."""
     if not path.exists():
         folder = path.parent if str(path.parent) not in ("", ".") else Path("data")
-        found = sorted(p for p in folder.glob("*") if p.is_file() and ".xls" in p.name.lower()) \
+        if not folder.exists():  # accept 'Data', 'DATA' etc.
+            same = [p for p in folder.parent.iterdir() if p.is_dir() and p.name.lower() == folder.name.lower()]
+            if same:
+                folder = same[0]
+        found =sorted(p for p in folder.glob("*") if p.is_file() and ".xls" in p.name.lower()) \
             if folder.exists() else []
         if len(found) == 1:
             log(f"'{path.name}' not found - using the Excel file in '{folder}': {found[0].name}")
