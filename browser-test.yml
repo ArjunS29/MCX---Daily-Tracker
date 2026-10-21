@@ -1,0 +1,36 @@
+# One-time test: can a normal Chrome browser on GitHub open the MCX page and get data?
+# Run it from the Actions tab > "MCX browser test" > Run workflow. Changes nothing.
+
+name: MCX browser test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the files
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install a Chrome browser
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+
+      - name: Open the MCX page and request data
+        run: python browser_test.py
+
+      - name: Keep the screenshot
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-test-screenshot
+          path: mcx_page.png
+          if-no-files-found: ignore
