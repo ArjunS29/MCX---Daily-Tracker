@@ -1,0 +1,26 @@
+# Test 2: do NSE's daily files give the same numbers as your dump? What are the BSE files?
+# Run it from the Actions tab > "NSE match test" > Run workflow. Changes nothing.
+
+name: NSE match test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the files
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install requests
+
+      - name: Compare NSE files with the dump
+        run: python nse_match_test.py
