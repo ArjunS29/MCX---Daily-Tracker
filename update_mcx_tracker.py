@@ -4,27 +4,27 @@ MCX Daily Volume Tracker - automatic updater
 
 What this script does, in plain English:
 
-  1. Opens the tracker workbook and finds the last date already in the "Raw" sheet.
+  1. Opens the tracker workbook and finds the last date already in the "Raw" sheet[cite: 3].
   2. Downloads MCX's date-wise turnover data (the same table you copy from
-     mcxindia.com > Market Data > Historical Data) for every trading day after that.
+     mcxindia.com > Market Data > Historical Data) for every trading day after that[cite: 3].
   3. Safety check: it also downloads the last day that is ALREADY in Raw and
-     compares it with what is in the workbook. If they don't match, it stops
+     compares it with what is in the workbook[cite: 3]. If they don't match, it stops
      without touching the file (so a change on MCX's website can never corrupt
-     your workbook).
-  4. Pastes the new rows at the bottom of "Raw", in the same format.
+     your workbook)[cite: 3].
+  4. Pastes the new rows at the bottom of "Raw", in the same format[cite: 3].
   5. "Drags down" one row per new day in: Daily data, Weekly, Option Daily - Detail,
-     Futures Daily - Detail, Options Daily - Concise, Futures Daily - Concise.
+     Futures Daily - Detail, Options Daily - Concise, Futures Daily - Concise[cite: 3].
      New rows copy the formulas and formatting of the row above, exactly like
-     Excel's fill-down.
+     Excel's fill-down[cite: 3].
   6. When a new month starts, inserts a row for it in the four monthly sheets
      (like Excel's "Insert row", so every formula below moves correctly), and when
-     a quarter's last month starts, adds the quarter row (e.g. Q3FY27).
-  7. Saves the workbook. Excel recalculates all formulas when you open it.
+     a quarter's last month starts, adds the quarter row (e.g. Q3FY27)[cite: 3].
+  7. Saves the workbook[cite: 3]. Excel recalculates all formulas when you open it[cite: 1, 3].
 
-How to run it on your own computer:
-    pip install -r requirements.txt
-    python update_mcx_tracker.py                      # normal daily update
-    python update_mcx_tracker.py --verify 2026-10-19  # only test MCX download vs Raw
+How to run it on your own computer[cite: 3]:
+    pip install -r requirements.txt[cite: 4]
+    python update_mcx_tracker.py                      # normal daily update[cite: 3]
+    python update_mcx_tracker.py --verify 2026-10-19  # only test MCX download vs Raw[cite: 3]
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from openpyxl.utils import get_column_letter, range_boundaries
 # ----------------------------------------------------------------------------
 # Settings you might want to change
 # ----------------------------------------------------------------------------
-WORKBOOK = Path("data/Contract_wise_Daily_Option_Volumes_Tracker.xlsx")
+WORKBOOK = Path("data/Contract_wise_Daily_Option_Volumes_Tracker.xlsx")[cite: 1]
 
 RAW = "Raw"
 # Daily sheets: (sheet name, date column, is the date written as =<cell above>+N ?)
@@ -159,18 +159,16 @@ def _pick_columns(records: list[dict]) -> dict:
 
 
 def fetch_mcx(start: dt.date, end: dt.date) -> list[dict]:
-    """Download date-wise turnover for every commodity & instrument between two dates."""
-    import requests
+    """Download date-wise turnover for every commodity & instrument between two dates using curl_cffi for browser impersonation."""
+    from curl_cffi import requests
 
     session = requests.Session()
-    ua = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-          "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
-    try:  # visit the page first so MCX sets its cookies, like a browser would
-        session.get(MCX_PAGE, headers={"User-Agent": ua, "Accept": "text/html"}, timeout=30)
+    try:  # visit the page first so MCX sets its cookies, mimicking a real browser session
+        session.get(MCX_PAGE, impersonate="chrome", timeout=30)
     except Exception as e:  # noqa: BLE001
         log(f"(warning) could not open MCX page first: {e}")
+        
     headers = {
-        "User-Agent": ua,
         "Accept": "application/json, text/javascript, */*; q=0.01",
         "Content-Type": "application/json; charset=UTF-8",
         "X-Requested-With": "XMLHttpRequest",
@@ -185,7 +183,7 @@ def fetch_mcx(start: dt.date, end: dt.date) -> list[dict]:
     last_err = None
     for attempt in range(1, 4):
         try:
-            resp = session.post(MCX_API, headers=headers, data=json.dumps(payload), timeout=60)
+            resp = session.post(MCX_API, headers=headers, data=json.dumps(payload), impersonate="chrome", timeout=60)
             resp.raise_for_status()
             data = resp.json()["d"]
             records = data["Data"] if isinstance(data, dict) else data
@@ -224,7 +222,7 @@ def fetch_mcx(start: dt.date, end: dt.date) -> list[dict]:
 
 
 def load_rows_from_file(path: str) -> list[dict]:
-    """Offline mode: read rows from a CSV/XLSX laid out like the Raw sheet (columns B..I)."""
+    """Offline mode: read rows from a CSV/XLSX laid out like the Raw sheet (columns B..I)[cite: 3]."""
     import pandas as pd
     df = pd.read_csv(path) if path.lower().endswith(".csv") else pd.read_excel(path)
     df.columns = [c.strip() for c in df.columns]
@@ -264,7 +262,7 @@ def _sheet_name(prefix: str) -> str:
 
 
 def shift_formula_rows(formula: str, host_sheet: str, target_sheet: str, at_row: int, by: int = 1) -> str:
-    """Excel 'Insert row' behaviour: every reference to target_sheet at row >= at_row moves down."""
+    """Excel 'Insert row' behaviour: every reference to target_sheet at row >= at_row moves down[cite: 3]."""
     if not isinstance(formula, str) or not formula.startswith("="):
         return formula
     tok = Tokenizer(formula)
@@ -308,7 +306,7 @@ def _rng(c1, r1, c2, r2):
 
 
 def _rebuild_cf(ws, fn):
-    """Rebuild a sheet's conditional formatting, passing each range through fn(sqref)->sqref."""
+    """Rebuild a sheet's conditional formatting, passing each range through fn(sqref)->sqref[cite: 3]."""
     old = ws.conditional_formatting
     new = ConditionalFormattingList()
     for cf in old:
@@ -319,7 +317,7 @@ def _rebuild_cf(ws, fn):
 
 
 def insert_row(wb, ws, at_row: int) -> None:
-    """Insert a blank row above `at_row`, exactly like Excel's Insert > Row."""
+    """Insert a blank row above `at_row`, exactly like Excel's Insert > Row[cite: 3]."""
     title = ws.title
     # row heights / row-level formats move down with their rows
     dims = {r: d for r, d in list(ws.row_dimensions.items()) if r >= at_row}
@@ -356,7 +354,7 @@ def insert_row(wb, ws, at_row: int) -> None:
 def copy_row_down(ws, src_row: int, dst_row: int, overrides: dict | None = None) -> None:
     """
     Excel 'fill down' from src_row to dst_row: copies every formula (with references
-    moved down), every value, and every cell format. `overrides` = {column letter: value}.
+    moved down), every value, and every cell format. `overrides` = {column letter: value}[cite: 3].
     """
     overrides = overrides or {}
     src_cells = [c for (r, _), c in ws._cells.items() if r == src_row]
@@ -377,7 +375,7 @@ def copy_row_down(ws, src_row: int, dst_row: int, overrides: dict | None = None)
 
 def extend_cf_like_fill_down(ws, src_row: int, dst_row: int) -> None:
     """Excel's fill-down also copies conditional formatting: ranges that end on the
-    source row grow to include the new row. Ranges that don't reach it are untouched."""
+    source row grow to include the new row. Ranges that don't reach it are untouched[cite: 3]."""
     def fn(sqref):
         parts = []
         for rng in sqref.split():
@@ -396,7 +394,7 @@ DATE_CHAIN_RE = re.compile(r"^=(?:('[^']+'|[A-Za-z0-9_ ]+)!)?\$?([A-Z]{1,3})\$?(
 
 
 def resolve_date(wb, sheet: str, coord: str) -> dt.date | None:
-    """Find the date shown in a cell, following chains like =B623+3 or ='Daily data'!B624."""
+    """Find the date shown in a cell, following chains like =B623+3 or ='Daily data'!B624[cite: 3]."""
     offset = 0
     for _ in range(5000):
         v = wb[sheet][coord].value
@@ -550,7 +548,7 @@ def extend_daily_sheets(wb, all_dates: list[dt.date]) -> None:
 
 
 def _month_block(ws) -> tuple[int, list[tuple[int, int]]]:
-    """Rows of the monthly block (row 4 down to the first blank label)."""
+    """Rows of the monthly block (row 4 down to the first blank label)[cite: 3]."""
     r = MONTHLY_FIRST_ROW
     months = []
     while True:
@@ -629,7 +627,7 @@ def extend_monthly_sheets(wb, all_dates: list[dt.date]) -> None:
 
 
 def save_workbook(wb, path: Path) -> None:
-    wb.calculation.fullCalcOnLoad = True  # Excel recalculates everything when opened
+    wb.calculation.fullCalcOnLoad = True  # Excel recalculates everything when opened[cite: 1, 3]
     tmp = path.with_suffix(".tmp.xlsx")
     wb.save(tmp)
     _restore_hidden_column_widths(tmp, path)
@@ -637,7 +635,7 @@ def save_workbook(wb, path: Path) -> None:
 
 
 def _restore_hidden_column_widths(src: Path, dst: Path) -> None:
-    """openpyxl drops width="0" on hidden columns; put it back so nothing changes."""
+    """openpyxl drops width="0" on hidden columns; put it back so nothing changes[cite: 3]."""
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             data = zin.read(item.filename)
@@ -651,14 +649,14 @@ def _restore_hidden_column_widths(src: Path, dst: Path) -> None:
 
 def find_workbook(path: Path) -> Path:
     """Use the given path if it exists; otherwise use the only Excel file in the 'data'
-    folder (whatever it is called). Also checks the file really is a normal Excel file."""
+    folder (whatever it is called). Also checks the file really is a normal Excel file[cite: 3]."""
     if not path.exists():
         folder = path.parent if str(path.parent) not in ("", ".") else Path("data")
         if not folder.exists():  # accept 'Data', 'DATA' etc.
             same = [p for p in folder.parent.iterdir() if p.is_dir() and p.name.lower() == folder.name.lower()]
             if same:
                 folder = same[0]
-        found =sorted(p for p in folder.glob("*") if p.is_file() and ".xls" in p.name.lower()) \
+        found = sorted(p for p in folder.glob("*") if p.is_file() and ".xls" in p.name.lower()) \
             if folder.exists() else []
         if len(found) == 1:
             log(f"'{path.name}' not found - using the Excel file in '{folder}': {found[0].name}")
@@ -695,7 +693,7 @@ def main() -> int:
     ap.add_argument("--verify", metavar="YYYY-MM-DD",
                     help="Only download this date and compare with Raw; don't change the file.")
     ap.add_argument("--input", metavar="FILE",
-                    help="Use a CSV/XLSX laid out like Raw instead of downloading (manual fallback).")
+                    help="Use a CSV/XLSX laid out like Raw instead of downloading (manual fallback)[cite: 3].")
     ap.add_argument("--include-today", action="store_true",
                     help="Also add today's data (only if you run this after MCX has closed).")
     ap.add_argument("--until", metavar="YYYY-MM-DD",
